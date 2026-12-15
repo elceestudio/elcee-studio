@@ -574,6 +574,8 @@ html.prm .gal{overflow-x:auto}
   linear-gradient(90deg,rgba(10,10,10,.95) 0%,rgba(10,10,10,.74) 42%,rgba(10,10,10,.24) 100%),
   linear-gradient(0deg,rgba(10,10,10,.9) 0%,rgba(10,10,10,0) 32%),
   linear-gradient(180deg,rgba(10,10,10,.62) 0%,rgba(10,10,10,0) 24%)}
+.hero-expo video{transform:none;transition:opacity 1.15s var(--ease)}
+.hero-expo video.on{transform:none}
 html.prm .hero-expo img,html.prm .hero-expo video{transition:none;transform:none}
 .hx-link{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-decoration:none;text-align:right}
 .hx-link .hx-n{font-size:9px;letter-spacing:.3em;font-weight:700;color:var(--mut-d)}
@@ -719,11 +721,11 @@ html.prm .metodo-stage{min-height:0;padding:90px 0 60px}
 <section class="hero" id="inicio" data-theme="dark">
   <div class="hero-expo">
     <video src="img/casa-mv.mp4" poster="img/casa-mv-poster.webp" aria-label="Casa MV" muted loop playsinline preload="auto" data-proj="5" data-chip="CASA MV"></video>
-    <img data-src="img/verdal-tower.webp" alt="Verdal Tower" decoding="async" data-proj="0" data-chip="VERDAL TOWER">
-    <img data-src="img/proyecto-petalo.webp" alt="Proyecto Pétalo" decoding="async" data-proj="1" data-chip="PROYECTO PÉTALO">
-    <img data-src="img/biblioteca-madero.webp" alt="Biblioteca Madero" decoding="async" data-proj="2" data-chip="BIBLIOTECA MADERO">
-    <img data-src="img/cfa-terrace.webp" alt="CFA Terrace" decoding="async" data-proj="3" data-chip="CFA TERRACE">
-    <img data-src="img/casa-iii-picos.webp" alt="Casa III Picos" decoding="async" data-proj="4" data-chip="CASA III PICOS">
+    <video data-src="img/hero-verdal-720.mp4" data-src-m="img/hero-verdal-720-m.mp4" poster="img/hero-verdal-poster.webp" aria-label="Verdal Tower" muted loop playsinline preload="none" data-proj="0" data-chip="VERDAL TOWER"></video>
+    <video data-src="img/hero-petalo-720.mp4" data-src-m="img/hero-petalo-720-m.mp4" poster="img/hero-petalo-poster.webp" aria-label="Proyecto Pétalo" muted loop playsinline preload="none" data-proj="1" data-chip="PROYECTO PÉTALO"></video>
+    <video data-src="img/hero-biblioteca-720.mp4" data-src-m="img/hero-biblioteca-720-m.mp4" poster="img/hero-biblioteca-poster.webp" aria-label="Biblioteca Madero" muted loop playsinline preload="none" data-proj="2" data-chip="BIBLIOTECA MADERO"></video>
+    <video data-src="img/hero-cfa-720.mp4" data-src-m="img/hero-cfa-720-m.mp4" poster="img/hero-cfa-poster.webp" aria-label="CFA Terrace" muted loop playsinline preload="none" data-proj="3" data-chip="CFA TERRACE"></video>
+    <video data-src="img/hero-casa3-720.mp4" data-src-m="img/hero-casa3-720-m.mp4" poster="img/hero-casa3-poster.webp" aria-label="Casa III Picos" muted loop playsinline preload="none" data-proj="4" data-chip="CASA III PICOS"></video>
   </div>
   <div class="hero-grid" aria-hidden="true"></div>
   <svg class="hero-mark" viewBox="0 0 200 200" aria-hidden="true">
@@ -1751,7 +1753,14 @@ if (expo){
   const slides = Array.from(expo.querySelectorAll('img, video'));
   const hxN = q('#hxN'), hxT = q('#hxT'), hxLink = q('#hxLink');
   let cur = 0;
-  const feed = s => { if (s.dataset.src){ s.src = s.dataset.src; s.removeAttribute('data-src'); } };
+  const MOBQ = matchMedia('(max-width:760px)');
+  const feed = s => {
+    if (!s.dataset.src) return;
+    const m = s.dataset.srcM;
+    s.src = (m && MOBQ.matches) ? m : s.dataset.src;
+    s.removeAttribute('data-src');
+    if (m) s.removeAttribute('data-src-m');
+  };
   const show = i => {
     const prev = slides[cur];
     prev.classList.remove('on');
@@ -1766,10 +1775,11 @@ if (expo){
     if (!REDUCED && hasGsap && hxT) gsap.fromTo([hxT,hxN],{y:9,opacity:0},{y:0,opacity:1,duration:.55,stagger:.06,ease:'power3.out',overwrite:true});
   };
   slides[0].classList.add('on');
+  feed(slides[0]);
   if (!REDUCED && slides[0].tagName === 'VIDEO'){ const p0 = slides[0].play(); if (p0 && p0.catch) p0.catch(()=>{}); }
   if (hxLink) hxLink.addEventListener('click', e=>{ e.preventDefault(); goProject(+slides[cur].dataset.proj); });
   if (!REDUCED){
-    addEventListener('load', ()=>slides.forEach(feed), {once:true});
+    addEventListener('load', ()=>slides.filter(s=>s.tagName!=='VIDEO').forEach(feed), {once:true});
     let timer;
     const dwell = () => {
       const s = slides[cur];
