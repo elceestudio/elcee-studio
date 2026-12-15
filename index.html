@@ -720,7 +720,7 @@ html.prm .metodo-stage{min-height:0;padding:90px 0 60px}
 <!-- ============ HERO ============ -->
 <section class="hero" id="inicio" data-theme="dark">
   <div class="hero-expo">
-    <video src="img/casa-mv.mp4" poster="img/casa-mv-poster.webp" aria-label="Casa MV" muted loop playsinline preload="auto" data-proj="5" data-chip="CASA MV"></video>
+    <video src="img/casa-mv.mp4" poster="img/casa-mv-poster.webp" aria-label="Casa MV" autoplay muted loop playsinline preload="auto" data-proj="5" data-chip="CASA MV"></video>
     <video data-src="img/hero-verdal-720.mp4" data-src-m="img/hero-verdal-720-m.mp4" poster="img/hero-verdal-poster.webp" aria-label="Verdal Tower" muted loop playsinline preload="none" data-proj="0" data-chip="VERDAL TOWER"></video>
     <video data-src="img/hero-petalo-720.mp4" data-src-m="img/hero-petalo-720-m.mp4" poster="img/hero-petalo-poster.webp" aria-label="Proyecto Pétalo" muted loop playsinline preload="none" data-proj="1" data-chip="PROYECTO PÉTALO"></video>
     <video data-src="img/hero-biblioteca-720.mp4" data-src-m="img/hero-biblioteca-720-m.mp4" poster="img/hero-biblioteca-poster.webp" aria-label="Biblioteca Madero" muted loop playsinline preload="none" data-proj="2" data-chip="BIBLIOTECA MADERO"></video>
@@ -1776,22 +1776,30 @@ if (expo){
   };
   slides[0].classList.add('on');
   feed(slides[0]);
-  if (!REDUCED && slides[0].tagName === 'VIDEO'){ const p0 = slides[0].play(); if (p0 && p0.catch) p0.catch(()=>{}); }
+  const startVid = v => {
+    if (!v || v.tagName !== 'VIDEO') return;
+    const pr = v.play();
+    if (pr && pr.catch) pr.catch(()=>{
+      // iOS puede bloquear el autoplay (modo de bajo consumo): reintenta al primer toque
+      const retry = ()=>{ document.removeEventListener('pointerdown', retry); document.removeEventListener('touchstart', retry); v.play().catch(()=>{}); };
+      document.addEventListener('pointerdown', retry, {once:true});
+      document.addEventListener('touchstart', retry, {once:true});
+    });
+  };
+  startVid(slides[0]);
   if (hxLink) hxLink.addEventListener('click', e=>{ e.preventDefault(); goProject(+slides[cur].dataset.proj); });
-  if (!REDUCED){
-    addEventListener('load', ()=>slides.filter(s=>s.tagName!=='VIDEO').forEach(feed), {once:true});
-    let timer;
-    const dwell = () => {
-      const s = slides[cur];
-      const d = s && s.tagName === 'VIDEO' ? s.duration : NaN;
-      return (d && isFinite(d)) ? Math.max(d*1000, 4600) : 4600;
-    };
-    const tick = () => { show(cur+1); timer = setTimeout(tick, dwell()); };
-    timer = setTimeout(tick, dwell());
-    qa('.hero-expo video').forEach(v=>v.addEventListener('loadedmetadata', ()=>{
-      if (slides[cur] === v){ clearTimeout(timer); timer = setTimeout(tick, dwell()); }
-    }));
-  }
+  addEventListener('load', ()=>slides.filter(s=>s.tagName!=='VIDEO').forEach(feed), {once:true});
+  let timer;
+  const dwell = () => {
+    const s = slides[cur];
+    const d = s && s.tagName === 'VIDEO' ? s.duration : NaN;
+    return (d && isFinite(d)) ? Math.max(d*1000, 4600) : 4600;
+  };
+  const tick = () => { show(cur+1); timer = setTimeout(tick, dwell()); };
+  timer = setTimeout(tick, dwell());
+  qa('.hero-expo video').forEach(v=>v.addEventListener('loadedmetadata', ()=>{
+    if (slides[cur] === v){ clearTimeout(timer); timer = setTimeout(tick, dwell()); }
+  }));
 }
 
 /* ============================================================
