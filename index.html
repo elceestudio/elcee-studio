@@ -576,6 +576,12 @@ html.prm .gal{overflow-x:auto}
   linear-gradient(180deg,rgba(10,10,10,.62) 0%,rgba(10,10,10,0) 24%)}
 .hero-expo video{transform:none;transition:opacity 1.15s var(--ease)}
 .hero-expo video.on{transform:none}
+.hero-play{position:absolute;right:var(--pad);bottom:104px;z-index:6;display:inline-flex;align-items:center;gap:9px;padding:11px 16px;border:1px solid rgba(245,243,238,.55);background:rgba(10,10,10,.6);color:var(--crema);font-family:inherit;font-size:10px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;cursor:pointer;border-radius:999px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.hero-play:hover,.hero-play:focus-visible{border-color:var(--rojo);color:#fff;outline:none}
+.hero-play svg{width:10px;height:10px;fill:currentColor}
+@media (max-width:760px){.hero-play{bottom:132px;right:auto;left:50%;transform:translateX(-50%)}}
+.plano .hero-play{bottom:14px;right:14px;left:auto;transform:none;padding:9px 13px;font-size:9px}
+
 html.prm .hero-expo img,html.prm .hero-expo video{transition:none;transform:none}
 .hx-link{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-decoration:none;text-align:right}
 .hx-link .hx-n{font-size:9px;letter-spacing:.3em;font-weight:700;color:var(--mut-d)}
@@ -1747,6 +1753,32 @@ qa('[data-goproj]').forEach(el=>{
   el.addEventListener('click', e=>{ e.preventDefault(); goProject(+el.dataset.goproj); });
 });
 
+/* ---------- REV.06: play con respaldo si iOS lo bloquea ---------- */
+const vidClearBtn = v => { if (v && v.__btn){ v.__btn.remove(); v.__btn = null; } };
+const vidPlay = v => {
+  if (!v || v.tagName !== 'VIDEO') return;
+  const pr = v.play();
+  if (!pr || !pr.catch) return;
+  pr.then(()=>vidClearBtn(v)).catch(()=>{
+    if (!v.__btn && v.parentElement){
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'hero-play';
+      b.setAttribute('aria-label','Reproducir video');
+      b.innerHTML = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>REPRODUCIR';
+      b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); vidPlay(v); });
+      (v.closest('.hero') || v.parentElement).appendChild(b);
+      v.__btn = b;
+    }
+    const retry = ()=>{
+      document.removeEventListener('pointerdown', retry);
+      document.removeEventListener('touchstart', retry);
+      vidPlay(v);
+    };
+    document.addEventListener('pointerdown', retry, {once:true});
+    document.addEventListener('touchstart', retry, {once:true});
+  });
+};
+
 /* ---------- REV.03: expo de portada (exhibición) ---------- */
 const expo = q('.hero-expo');
 if (expo){
@@ -1769,24 +1801,14 @@ if (expo){
     const s = slides[cur];
     feed(s);
     s.classList.add('on');
-    if (s.tagName === 'VIDEO'){ s.currentTime = 0; const pr = s.play(); if (pr && pr.catch) pr.catch(()=>{}); }
+    if (s.tagName === 'VIDEO'){ s.currentTime = 0; vidPlay(s); }
     if (hxN) hxN.textContent = String(cur+1).padStart(2,'0') + ' / ' + String(slides.length).padStart(2,'0') + ' — EN PORTADA';
     if (hxT) hxT.textContent = s.dataset.chip || '';
     if (!REDUCED && hasGsap && hxT) gsap.fromTo([hxT,hxN],{y:9,opacity:0},{y:0,opacity:1,duration:.55,stagger:.06,ease:'power3.out',overwrite:true});
   };
   slides[0].classList.add('on');
   feed(slides[0]);
-  const startVid = v => {
-    if (!v || v.tagName !== 'VIDEO') return;
-    const pr = v.play();
-    if (pr && pr.catch) pr.catch(()=>{
-      // iOS puede bloquear el autoplay (modo de bajo consumo): reintenta al primer toque
-      const retry = ()=>{ document.removeEventListener('pointerdown', retry); document.removeEventListener('touchstart', retry); v.play().catch(()=>{}); };
-      document.addEventListener('pointerdown', retry, {once:true});
-      document.addEventListener('touchstart', retry, {once:true});
-    });
-  };
-  startVid(slides[0]);
+  vidPlay(slides[0]);
   if (hxLink) hxLink.addEventListener('click', e=>{ e.preventDefault(); goProject(+slides[cur].dataset.proj); });
   addEventListener('load', ()=>slides.filter(s=>s.tagName!=='VIDEO').forEach(feed), {once:true});
   let timer;
@@ -1801,6 +1823,27 @@ if (expo){
     if (slides[cur] === v){ clearTimeout(timer); timer = setTimeout(tick, dwell()); }
   }));
 }
+
+/* ---------- REV.06: reproducción por visibilidad ---------- */
+(() => {
+  const vids = Array.from(document.querySelectorAll('video[autoplay]'));
+  if (!vids.length) return;
+  const heroOK = v => !v.closest('.hero-expo') || v.classList.contains('on');
+  if ('IntersectionObserver' in window){
+    const io = new IntersectionObserver(entries=>{
+      entries.forEach(en=>{
+        const v = en.target;
+        if (en.intersectionRatio >= 0.5 && heroOK(v)){ if (v.paused) vidPlay(v); }
+        else if (!v.paused){ v.pause(); }
+      });
+    }, {threshold:[0,.5,1]});
+    vids.forEach(v=>io.observe(v));
+  }
+  vids.forEach(v=>{
+    const r = v.getBoundingClientRect();
+    if (r.height > 0 && r.top < innerHeight && r.bottom > 0 && heroOK(v) && v.paused) vidPlay(v);
+  });
+})();
 
 /* ============================================================
    ANIMACIONES (solo con GSAP y sin reduced motion)
